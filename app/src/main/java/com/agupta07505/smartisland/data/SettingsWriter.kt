@@ -203,6 +203,12 @@ private fun SmartIslandSettings.writeExpandedStyle(prefs: MutablePreferences) {
         .coerceIn(SmartIslandSettings.MIN_GRADIENT_STRENGTH, SmartIslandSettings.MAX_GRADIENT_STRENGTH)
     prefs[SettingsKeys.ThemeMode] = themeMode
     prefs[SettingsKeys.LiquidGlassTheme] = liquidGlassTheme
+    prefs[SettingsKeys.IslandLiquidGlass] = islandLiquidGlass
+    prefs[SettingsKeys.IslandGlassStyle] =
+        if (islandGlassStyle in SmartIslandSettings.VALID_GLASS_STYLES) islandGlassStyle
+        else SmartIslandSettings.Default.islandGlassStyle
+    prefs[SettingsKeys.IslandGlassIntensity] = islandGlassIntensity
+        .coerceIn(SmartIslandSettings.MIN_GLASS_INTENSITY, SmartIslandSettings.MAX_GLASS_INTENSITY)
     prefs[SettingsKeys.MaterialYou] = materialYou
     prefs[SettingsKeys.AccentColor] = validColor(accentColor, SmartIslandSettings.Default.accentColor)
     prefs[SettingsKeys.ExpandedTheme] =

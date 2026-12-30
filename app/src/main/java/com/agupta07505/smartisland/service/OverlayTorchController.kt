@@ -256,7 +256,7 @@ internal class OverlayTorchController(
 
     /** The ring's flash alert blinks the torch while a call rings; the ringtone audio mode covers silent ringing too. */
     private fun callRinging(): Boolean =
-        notificationRepository.notifications.value.any { it.isCallRinging } ||
+        notificationRepository.notifications.value.any { it.isCallRinging || it.mode == IslandMode.IncomingCall } ||
             (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.mode == AudioManager.MODE_RINGTONE
 
     private companion object {

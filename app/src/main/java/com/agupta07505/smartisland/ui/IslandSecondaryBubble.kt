@@ -7,6 +7,8 @@
 
 package com.agupta07505.smartisland.ui
 
+import com.agupta07505.smartisland.ui.glass.liquidGlassPillFinish
+
 import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
@@ -319,7 +321,27 @@ internal fun SecondaryBubble(
                 .onGloballyPositioned { coords ->
                     if (!ui.tapSwapActive) cutoutBounds[0] = coords.boundsInWindow()
                 }
-                .background(layout.pillBackgroundColor.copy(alpha = settings.opacity))
+                .background(
+                    layout.pillBackgroundColor.copy(
+                        alpha = if (settings.islandLiquidGlass) {
+                            com.agupta07505.smartisland.ui.glass.TrueLiquidGlassOptics.effectiveShellAlpha(
+                                userOpacity = settings.opacity,
+                                preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                                intensity = settings.islandGlassIntensity,
+                                isLight = false,
+                                expandedFraction = 0.2f
+                            )
+                        } else settings.opacity
+                    )
+                )
+                .liquidGlassPillFinish(
+                    enabled = settings.islandLiquidGlass,
+                    preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                    intensity = settings.islandGlassIntensity,
+                    isLight = false,
+                    shape = bubbleShape,
+                    cornerRadiusPx = { secondary.anims.bubbleCorner.value.toPx() }
+                )
                 .cutoutTapOnDown(
                     guard = downTap,
                     enabled = {
@@ -411,7 +433,19 @@ internal fun PickerGlideBubble(
                     )
                     clip = true
                 }
-                .background(layout.pillBackgroundColor.copy(alpha = settings.opacity)),
+                .background(
+                    layout.pillBackgroundColor.copy(
+                        alpha = if (settings.islandLiquidGlass) {
+                            com.agupta07505.smartisland.ui.glass.TrueLiquidGlassOptics.effectiveShellAlpha(
+                                userOpacity = settings.opacity,
+                                preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                                intensity = settings.islandGlassIntensity,
+                                isLight = false,
+                                expandedFraction = 0.2f
+                            )
+                        } else settings.opacity
+                    )
+                ),
             contentAlignment = Alignment.Center
         ) {
             Box(

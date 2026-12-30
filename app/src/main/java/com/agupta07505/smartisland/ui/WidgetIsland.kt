@@ -7,6 +7,8 @@
 
 package com.agupta07505.smartisland.ui
 
+import com.agupta07505.smartisland.ui.glass.trueLiquidGlassOverlay
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
@@ -298,7 +300,17 @@ internal fun WidgetIslandLayer(
     // open island runs in)
     val pillCentre = islandLayout.mainCenter.value - screenWidthDp / 2f
     val islandCentre = widgetIslandCentre(pillCentre, target.widthDp, screenWidthDp)
-    val shellColor = islandLayout.pillBackgroundColor.copy(alpha = settings.opacity.coerceIn(0f, 1f))
+    val glassPreset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle)
+    val shellAlpha = if (settings.islandLiquidGlass) {
+        com.agupta07505.smartisland.ui.glass.TrueLiquidGlassOptics.effectiveShellAlpha(
+            userOpacity = settings.opacity.coerceIn(0f, 1f),
+            preset = glassPreset,
+            intensity = settings.islandGlassIntensity,
+            isLight = false,
+            expandedFraction = progress.value
+        )
+    } else settings.opacity.coerceIn(0f, 1f)
+    val shellColor = islandLayout.pillBackgroundColor.copy(alpha = shellAlpha)
     val wide = remember(source.data, source.fahrenheit, kind) { source.asWide(kind) }
 
     Box(
@@ -308,6 +320,19 @@ internal fun WidgetIslandLayer(
             }
             .graphicsLayer { applyWidgetIslandShell(progress, settings, pillCentre, islandCentre, notchDp) }
             .drawBehind { drawRect(shellColor) }
+            .trueLiquidGlassOverlay(
+                enabled = settings.islandLiquidGlass,
+                preset = glassPreset,
+                intensity = settings.islandGlassIntensity,
+                isLight = false,
+                cornerRadiusPx = { settings.cornerRadius.dp.toPx() },
+                shapeProvider = {
+                    androidx.compose.foundation.shape.RoundedCornerShape(
+                        (settings.cornerRadius + 6f * progress.value).dp
+                    )
+                },
+                expandedFraction = { progress.value }
+            )
             // A tap on the island itself is the island's, it must not fall through to the outside tap that closes it
             .pointerInput(Unit) { detectTapGestures(onPress = { ui.touch() }) { } }
             // The island covers the pill, so a sideways swipe on it never reaches the pill's handler: it steps the

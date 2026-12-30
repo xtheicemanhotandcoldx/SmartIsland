@@ -619,6 +619,19 @@ class SmartIslandSettingsRepository(private val context: Context, profile: FoldP
             put(SettingsKeys.NotificationCooldownExcludedPackages, packages)
     suspend fun setThemeMode(value: String) = put(SettingsKeys.ThemeMode, value)
     suspend fun setLiquidGlassTheme(value: Boolean) = put(SettingsKeys.LiquidGlassTheme, value)
+    suspend fun setIslandLiquidGlass(value: Boolean) = put(SettingsKeys.IslandLiquidGlass, value)
+    suspend fun setIslandGlassStyle(value: String) = putChoice(
+        SettingsKeys.IslandGlassStyle,
+        value,
+        SmartIslandSettings.VALID_GLASS_STYLES,
+        SmartIslandSettings.Default.islandGlassStyle
+    )
+    suspend fun setIslandGlassIntensity(value: Float) = putClamped(
+        SettingsKeys.IslandGlassIntensity,
+        value,
+        SmartIslandSettings.MIN_GLASS_INTENSITY,
+        SmartIslandSettings.MAX_GLASS_INTENSITY
+    )
     suspend fun setMaterialYou(value: Boolean) = put(SettingsKeys.MaterialYou, value)
     suspend fun setAccentColor(value: Long) = putColor(SettingsKeys.AccentColor, value,
             SmartIslandSettings.Default.accentColor)

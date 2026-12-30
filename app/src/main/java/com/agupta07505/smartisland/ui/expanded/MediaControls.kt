@@ -63,9 +63,27 @@ data class ResolvedMediaControls(
 object MediaControls {
     private const val MAX_CUSTOM = 4
 
-    private val PREVIOUS_WORDS = listOf("previous", "prev", "rewind")
-    private val NEXT_WORDS = listOf("next", "skip", "forward")
-    private val PLAY_PAUSE_WORDS = listOf("play", "pause", "resume")
+    internal val PREVIOUS_WORDS = arrayOf(
+        "previous", "prev", "rewind", "sebelumnya", "anterior", "précédent", "vorherig", "zurück",
+        "precedente", "назад", "предыдущ", "前へ", "上一首", "이전"
+    )
+    internal val NEXT_WORDS = arrayOf(
+        "next", "skip", "forward", "berikutnya", "selanjutnya", "siguiente", "suivant", "nächst",
+        "weiter", "successiv", "вперёд", "следующ", "次へ", "下一首", "다음"
+    )
+    internal val PLAY_PAUSE_WORDS = arrayOf(
+        "play", "pause", "resume", "putar", "jeda", "reproducir", "pausar", "lecture", "wiedergabe",
+        "riproduci", "воспроизв", "пауза", "再生", "一時停止", "播放", "暂停", "재생", "일시정지"
+    )
+
+    fun dispatchMediaKey(context: Context, keyCode: Int) {
+        runCatchingLogged("MediaControls", "Media key dispatch failed for $keyCode") {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return@runCatchingLogged
+            val now = android.os.SystemClock.uptimeMillis()
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0))
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, keyCode, 0))
+        }
+    }
 
     /**
      * Session first, its actions say whether previous / next exist (YouTube has no previous) and give the extra buttons

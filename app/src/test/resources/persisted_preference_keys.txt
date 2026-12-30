@@ -47,6 +47,7 @@ boolean idle_schedule_work_weekdays_only
 boolean idle_timeout_never
 boolean idle_widgets_enabled
 boolean idle_widgets_enabled_landscape
+boolean island_liquid_glass
 boolean landscape_pill_migrated_l2
 boolean led_tick_stagger
 boolean legacy_defaults_migrated_v1
@@ -94,6 +95,7 @@ float expanded_blur_radius
 float expanded_gradient_strength
 float height
 float idle_glyph_tick_seconds
+float island_glass_intensity
 float landscape_circle_edge_inset
 float landscape_circle_opacity
 float landscape_circle_size
@@ -184,6 +186,7 @@ string idle_widget_pinned_first
 string idle_widget_temp_unit
 string idle_widget_wind_unit
 string island_font
+string island_glass_style
 string landscape_circle_position
 string landscape_layout_style
 string landscape_pill_position

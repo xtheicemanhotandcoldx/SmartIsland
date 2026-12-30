@@ -87,10 +87,14 @@ internal class OverlayTouchableRegion(
                             setTouchableInsetsMethod.invoke(insets, TOUCHABLE_INSETS_REGION)
                             val region = touchableRegionField.get(insets) as? Region ?: return@runCatchingLogged
                             region.setEmpty()
-                            // Edge pill hidden by the long press
                             if (!isGone) {
-                                geometry.edgeHiddenTouchRectPx(settingsVal, landscape, notificationsCount)
-                                    ?.let { region.set(it) }
+                                // Edge pill hidden by long-press, or portrait pill hidden by long-press (#125)
+                                val hiddenRect = geometry.edgeHiddenTouchRectPx(settingsVal, landscape, notificationsCount)
+                                    ?: if (viewModel.pillHidden.value && !landscape) {
+                                        geometry.fullscreenCutoutTouchRectPx(settingsVal, false)
+                                            ?: geometry.collapsedGroupTouchRect(settingsVal, false).rect
+                                    } else null
+                                hiddenRect?.let { region.set(it) }
                             }
                         } else if (isExpanded) {
                             val surface = viewModel.expandedSurfaceBounds.value

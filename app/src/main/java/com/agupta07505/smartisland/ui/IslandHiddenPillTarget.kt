@@ -15,12 +15,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.agupta07505.smartisland.data.SmartIslandSettings
+import com.agupta07505.smartisland.util.HapticKind
+import com.agupta07505.smartisland.util.HapticStrength
+import com.agupta07505.smartisland.util.IslandHaptics
 
 /**
  * Invisible touch target over the pill's spot while it is hidden: a tap reveals the pill (auto-hide), brings back
- * put-away idle cards, or opens the shortcuts
+ * put-away idle cards, or opens the shortcuts; a long press unhides a pill that was hidden via long press (#125)
  */
 @Composable
 internal fun HiddenPillTouchTarget(
@@ -29,6 +33,7 @@ internal fun HiddenPillTouchTarget(
     wiring: IslandWiring,
     ui: IslandInteractionState
 ) {
+    val context = LocalContext.current
     if (layout.isHiding && !wiring.view.expanded) {
         Box(
             modifier = Modifier
@@ -38,16 +43,31 @@ internal fun HiddenPillTouchTarget(
                     translationX = layout.collapsedMainOffset.toPx()
                 }
                 .pointerInput(Unit) {
-                    detectTapGestures {
-                        if (settings.autoHidePill && ui.isAutoHidden) {
-                            ui.isAutoHidden = false
+                    detectTapGestures(
+                        onLongPress = {
                             ui.touch()
-                        } else if (wiring.view.notifications.isEmpty() && wiring.view.hasIdleStoredCards) {
-                            wiring.actions.idle.revealCards()
-                        } else if (wiring.view.notifications.isNotEmpty()) {
-                            wiring.actions.expand.toggle()
+                            IslandHaptics.play(
+                                context,
+                                HapticStrength.fromId(wiring.view.settings.hapticStrength),
+                                HapticKind.Hold
+                            )
+                            if (settings.autoHidePill && ui.isAutoHidden) {
+                                ui.isAutoHidden = false
+                            } else {
+                                wiring.actions.idle.togglePillHidden()
+                            }
+                        },
+                        onTap = {
+                            if (settings.autoHidePill && ui.isAutoHidden) {
+                                ui.isAutoHidden = false
+                                ui.touch()
+                            } else if (wiring.view.notifications.isEmpty() && wiring.view.hasIdleStoredCards) {
+                                wiring.actions.idle.revealCards()
+                            } else if (wiring.view.notifications.isNotEmpty()) {
+                                wiring.actions.expand.toggle()
+                            }
                         }
-                    }
+                    )
                 }
         )
     }

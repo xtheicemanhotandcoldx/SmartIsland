@@ -448,6 +448,15 @@
     <string name="camera_cutout_width">Cutout width</string>
     <string name="camera_cutout_height">Cutout height</string>
     <string name="expanded_style_card_title">Expanded Card Style</string>
+    <string name="island_liquid_glass_title">True Liquid Glass</string>
+    <string name="island_liquid_glass_desc">Real-time optical glass refraction, Fresnel rim lighting, and prismatic edge caustics across the pill and cards (AGSL shader on Android 13+)</string>
+    <string name="island_glass_preset_title">Optical Finish</string>
+    <string name="island_glass_preset_clear">Crystal</string>
+    <string name="island_glass_preset_frosted">Frosted</string>
+    <string name="island_glass_preset_prism">Prism</string>
+    <string name="island_glass_intensity_label">Refraction &amp; Rim Intensity</string>
+    <string name="island_glass_preview_label">Liquid Island</string>
+    <string name="island_glass_preview_sub">True Optical Glass</string>
     <string name="toggle_expanded_blur_title">Background Blur</string>
     <string name="toggle_expanded_blur_desc">Blurs artwork and backdrop inside an open card. Needs Android 12+</string>
     <string name="slider_expanded_blur_radius">Blur Strength</string>

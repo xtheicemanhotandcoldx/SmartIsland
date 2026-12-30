@@ -172,7 +172,8 @@ private fun TouchState.releaseExpanded(currentNotification: IslandNotification?)
         } else {
             runner.run(action, currentNotification)
         }
-    } else if (!tapGuard.exceeded && !pickerTouchAtStart && !selectorLocked && !cardLockedAtStart &&
+    } else if (!tapGuard.exceeded && !downConsumedByChild && !pickerTouchAtStart && !selectorLocked &&
+        !cardLockedAtStart &&
         readerTapAccepted(readerStartedOnScroll, readerMovesAtDown, readerTracker.moveCount)) {
         if (!isHoldRegistered) {
             if (currentNotification != null) {

@@ -37,7 +37,8 @@ internal fun AutoHideEffects(
         ui.touch()
     }
 
-    val somethingRunning = keepsPillVisible(notifications)
+    val somethingRunning = keepsPillVisible(notifications) ||
+        notifications.any { it.mode == IslandMode.Hotspot }
     val holding = AutoHideHold.holds(holdLayout, pulseBusy, ui.pillTouchActive || ui.pillOpen.active)
     val heldEndedMs = remember { LongArray(1) }
 
@@ -76,7 +77,8 @@ internal fun keepsPillVisible(notifications: List<IslandNotification>): Boolean 
         IslandMode.Timer, IslandMode.Stopwatch, IslandMode.ScreenRecording, IslandMode.AudioRecording ->
             !n.recordingPaused
         IslandMode.DownloadUpload -> n.transferState == TransferState.ACTIVE
-        IslandMode.IncomingCall -> true
+        IslandMode.IncomingCall, IslandMode.Navigation, IslandMode.Flashlight,
+        IslandMode.LiveActivity -> true
         // Playing media stays, a refresh or the next track must not restart the auto-hide
         IslandMode.Music -> n.mediaIsPlaying
         else -> false

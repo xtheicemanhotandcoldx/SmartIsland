@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.Constraints
 import com.agupta07505.smartisland.data.SmartIslandSettings
 import com.agupta07505.smartisland.model.IslandMode
 import com.agupta07505.smartisland.model.IslandNotification
+import com.agupta07505.smartisland.ui.glass.IslandGlassPreset
+import com.agupta07505.smartisland.ui.glass.trueLiquidGlassLensRefraction
 import com.agupta07505.smartisland.util.MediaArt
 import com.agupta07505.smartisland.util.quietly
 
@@ -73,7 +75,15 @@ internal fun NotificationBackdrop(
     // a picture keeps its own look (black dim, white text) on either theme.
     val scrimColor = palette.scrim
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.trueLiquidGlassLensRefraction(
+            enabled = settings.islandLiquidGlass,
+            preset = IslandGlassPreset.fromId(settings.islandGlassStyle),
+            intensity = settings.islandGlassIntensity,
+            isLight = palette.isLight,
+            cornerRadiusDp = settings.cornerRadius
+        )
+    ) {
         if (imageBitmap != null) {
             Image(
                 bitmap = imageBitmap,
@@ -81,7 +91,7 @@ internal fun NotificationBackdrop(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = 0.38f }
+                    .graphicsLayer { alpha = if (settings.islandLiquidGlass) 0.46f else 0.38f }
             )
             Box(
                 modifier = Modifier

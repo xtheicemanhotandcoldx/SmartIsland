@@ -144,7 +144,8 @@ internal fun Modifier.islandMainGestures(
                         geometry.slotSide, geometry.cameraSide,
                         downPosition = down.position, shellWidthPx = size.width.toFloat(),
                         pulseCentreShiftDp = pulseCentreShiftDp(),
-                        pulseRunning = pulseRunningNow.value()
+                        pulseRunning = pulseRunningNow.value(),
+                        downConsumedByChild = down.isConsumed
                     )
                     ui.cardSlideMaxPx = SwipeSideways.maxLeanPx(displayMetrics.density)
                     val holdsPulse = !touch.wasExpandedAtStart
@@ -230,7 +231,8 @@ internal class TouchState(
     val downPosition: Offset,
     val shellWidthPx: Float,
     pulseCentreShiftDp: Float = 0f,
-    val pulseRunning: Boolean = false
+    val pulseRunning: Boolean = false,
+    val downConsumedByChild: Boolean = false
 ) {
     val density = context.resources.displayMetrics.density
 
