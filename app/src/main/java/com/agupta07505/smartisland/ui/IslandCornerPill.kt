@@ -7,6 +7,8 @@
 
 package com.agupta07505.smartisland.ui
 
+import com.agupta07505.smartisland.ui.glass.liquidGlassPillFinish
+
 import android.content.Context
 import android.os.SystemClock
 import android.util.DisplayMetrics
@@ -84,7 +86,28 @@ internal fun CornerPill(
                 .graphicsLayer { applyCornerPillLayer(layout, secondary, ui) }
                 .onGloballyPositioned { coords -> if (!ui.tapSwapActive) cornerBounds[0] = coords.boundsInWindow() }
                 .clip(cornerPillShape)
-                .background(layout.pillBackgroundColor.copy(alpha = settings.opacity), cornerPillShape)
+                .background(
+                    layout.pillBackgroundColor.copy(
+                        alpha = if (settings.islandLiquidGlass) {
+                            com.agupta07505.smartisland.ui.glass.TrueLiquidGlassOptics.effectiveShellAlpha(
+                                userOpacity = settings.opacity,
+                                preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                                intensity = settings.islandGlassIntensity,
+                                isLight = false,
+                                expandedFraction = 0.25f
+                            )
+                        } else settings.opacity
+                    ),
+                    cornerPillShape
+                )
+                .liquidGlassPillFinish(
+                    enabled = settings.islandLiquidGlass,
+                    preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                    intensity = settings.islandGlassIntensity,
+                    isLight = false,
+                    shape = { cornerPillShape },
+                    cornerRadiusPx = { settings.cornerRadius.dp.toPx() }
+                )
                 .pointerInput(displayMetrics.density) {
                     awaitEachGesture {
                         cornerPillGesture(

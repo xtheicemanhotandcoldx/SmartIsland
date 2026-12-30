@@ -32,6 +32,9 @@ import com.agupta07505.smartisland.model.SwipeSideways
 import com.agupta07505.smartisland.model.TwoShellSwap
 import com.agupta07505.smartisland.ui.expanded.IslandPalette
 import com.agupta07505.smartisland.ui.expanded.expandedGradientBrush
+import com.agupta07505.smartisland.ui.glass.IslandGlassPreset
+import com.agupta07505.smartisland.ui.glass.TrueLiquidGlassOptics
+import com.agupta07505.smartisland.ui.glass.trueLiquidGlassOverlay
 
 internal fun Modifier.islandPillSurface(
     settings: SmartIslandSettings,
@@ -84,6 +87,9 @@ internal fun Modifier.islandPillSurface(
         settings, layout, secondary, pillExit, switchScaleAnim, wiring, ui, splitWidthDp,
         edgeCentreDp, edgeMotion, screenWidthDp, shellHidden
     )
+    val glassOn = settings.islandLiquidGlass && !twoIslandsDrawn
+    val glassPreset = IslandGlassPreset.fromId(settings.islandGlassStyle)
+    val glassIntensity = settings.islandGlassIntensity
     return this
         .islandAnimatedSize({
             val splitW = splitWidthDp()
@@ -127,9 +133,37 @@ internal fun Modifier.islandPillSurface(
             color = layout.pillBackgroundColor,
             expandedColor = if (palette.isLight) palette.surface else null,
             expandedFraction = { layout.expandProgress },
-            alpha = { shellOpacity() * layout.singleSurfaceAlpha },
+            alpha = {
+                val baseAlpha = shellOpacity() * layout.singleSurfaceAlpha
+                if (glassOn) {
+                    TrueLiquidGlassOptics.effectiveShellAlpha(
+                        userOpacity = baseAlpha,
+                        preset = glassPreset,
+                        intensity = glassIntensity,
+                        isLight = palette.isLight,
+                        expandedFraction = layout.expandProgress
+                    )
+                } else {
+                    baseAlpha
+                }
+            },
             side = edgeSide,
             squeeze = swapSqueeze
+        )
+        .trueLiquidGlassOverlay(
+            enabled = glassOn,
+            preset = glassPreset,
+            intensity = glassIntensity,
+            isLight = palette.isLight,
+            cornerRadiusPx = { shellRadius().toPx() },
+            shapeProvider = {
+                if (edgeSide != null) islandShellSideShape(shellRadius().toPx(), edgeSide.onLeft, edgeSide.flat())
+                else islandShellShape(shellRadius().toPx(), topRoundness())
+            },
+            expandedFraction = { layout.expandProgress },
+            accentTint = if (settings.expandedGradientEnabled && wiring.view.expanded) {
+                Color(settings.expandedGradientColor)
+            } else null
         )
         .holdGlowOutline(
             shape = {

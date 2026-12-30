@@ -141,7 +141,13 @@ data class SmartIslandSettings(
     val fingerprintAnimationEnabled: Boolean = true,
     /** App theme: "system" (follow the phone), "light" or "dark". */
     val themeMode: String = "system",
-    val liquidGlassTheme: Boolean = false,
+    val liquidGlassTheme: Boolean = true,
+    /** True Liquid Glass optical rendering for the Dynamic Island pill, bubbles, and expanded cards. */
+    val islandLiquidGlass: Boolean = true,
+    /** Optical preset: "clear", "frosted", or "prism". */
+    val islandGlassStyle: String = GLASS_STYLE_CLEAR,
+    /** Refraction, Fresnel specular, and chromatic dispersion strength (0.2..1.0). */
+    val islandGlassIntensity: Float = DEFAULT_GLASS_INTENSITY,
     val materialYou: Boolean = false,
     val accentColor: Long = DEFAULT_ACCENT_COLOR,
     val expandedTheme: String = EXPANDED_THEME_DARK,
@@ -498,6 +504,14 @@ data class SmartIslandSettings(
 
     companion object {
         const val DEFAULT_ACCENT_COLOR = 0xFF4A8CFFL
+
+        const val GLASS_STYLE_CLEAR = "clear"
+        const val GLASS_STYLE_FROSTED = "frosted"
+        const val GLASS_STYLE_PRISM = "prism"
+        val VALID_GLASS_STYLES = setOf(GLASS_STYLE_CLEAR, GLASS_STYLE_FROSTED, GLASS_STYLE_PRISM)
+        const val MIN_GLASS_INTENSITY = 0.2f
+        const val MAX_GLASS_INTENSITY = 1.0f
+        const val DEFAULT_GLASS_INTENSITY = 0.85f
 
         const val EXPANDED_THEME_DARK = "dark"
         const val EXPANDED_THEME_LIGHT = "light"

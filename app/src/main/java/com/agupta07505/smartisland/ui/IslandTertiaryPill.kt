@@ -7,6 +7,8 @@
 
 package com.agupta07505.smartisland.ui
 
+import com.agupta07505.smartisland.ui.glass.liquidGlassPillFinish
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.background
@@ -86,7 +88,27 @@ internal fun TertiaryPill(
                     if (!ui.tapSwapActive) cutoutBounds[0] = coords.boundsInWindow()
                 }
                 .clip(pillShape)
-                .background(layout.pillBackgroundColor.copy(alpha = settings.opacity))
+                .background(
+                    layout.pillBackgroundColor.copy(
+                        alpha = if (settings.islandLiquidGlass) {
+                            com.agupta07505.smartisland.ui.glass.TrueLiquidGlassOptics.effectiveShellAlpha(
+                                userOpacity = settings.opacity,
+                                preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                                intensity = settings.islandGlassIntensity,
+                                isLight = false,
+                                expandedFraction = 0.25f
+                            )
+                        } else settings.opacity
+                    )
+                )
+                .liquidGlassPillFinish(
+                    enabled = settings.islandLiquidGlass,
+                    preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+                    intensity = settings.islandGlassIntensity,
+                    isLight = false,
+                    shape = { pillShape },
+                    cornerRadiusPx = { settings.cornerRadius.dp.toPx() }
+                )
                 .cutoutTapOnDown(
                     guard = downTap,
                     enabled = { wiring.view.expanded && !ui.tapSwapActive && secondary.cards.tertiaryIndex >= 0 }

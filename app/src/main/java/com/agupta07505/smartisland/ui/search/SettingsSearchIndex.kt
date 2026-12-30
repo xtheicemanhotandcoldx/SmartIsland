@@ -488,6 +488,11 @@ private fun SearchIndexBuilder.addColorEntries() {
         "", listOf("card", "style", "expanded", "look")
     )
     add(
+        "color.liquid_glass", str(R.string.island_liquid_glass_title), color, colorScreen, Icons.Rounded.Palette,
+        str(R.string.island_liquid_glass_desc),
+        listOf("liquid", "glass", "crystal", "frosted", "prism", "refraction", "specular", "fresnel", "shader", "agsl")
+    )
+    add(
         "color.blur", str(R.string.toggle_expanded_blur_title), color, colorScreen, Icons.Rounded.Palette,
         str(R.string.toggle_expanded_blur_desc),
             listOf("blur", "backdrop", "artwork", "album", "live", "frosted", "glass", "behind", "card", "off")

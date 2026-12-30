@@ -300,6 +300,15 @@ internal fun SmartIslandSettings.readJsonThemeAndCutout(r: BackupReader): SmartI
         themeMode = obj.optString("themeMode", defaults.themeMode).takeIf { it in setOf("system", "light", "dark") }
             ?: defaults.themeMode,
         liquidGlassTheme = obj.optBoolean("liquidGlassTheme", defaults.liquidGlassTheme),
+        islandLiquidGlass = obj.optBoolean("islandLiquidGlass", defaults.islandLiquidGlass),
+        islandGlassStyle = obj.optString("islandGlassStyle", defaults.islandGlassStyle)
+            .takeIf { it in SmartIslandSettings.VALID_GLASS_STYLES } ?: defaults.islandGlassStyle,
+        islandGlassIntensity = safeFloat(
+            "islandGlassIntensity",
+            defaults.islandGlassIntensity,
+            SmartIslandSettings.MIN_GLASS_INTENSITY,
+            SmartIslandSettings.MAX_GLASS_INTENSITY
+        ),
         materialYou = obj.optBoolean("materialYou", defaults.materialYou),
         accentColor = safeColor("accentColor", defaults.accentColor),
         expandedTheme = obj.optString("expandedTheme", defaults.expandedTheme).takeIf { it in VALID_EXPANDED_THEMES }

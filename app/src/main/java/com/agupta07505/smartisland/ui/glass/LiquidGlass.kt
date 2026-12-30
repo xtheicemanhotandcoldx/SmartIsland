@@ -15,19 +15,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
-// Liquid glass for the app's own screens (not the island)
+// True Liquid Glass for the app's own screens (matching the Dynamic Island's AGSL optical engine)
 
 /** Read by the glass-aware Card / Switch and by surfaces that draw a rim. */
-val LocalLiquidGlass = staticCompositionLocalOf { false }
+val LocalLiquidGlass = staticCompositionLocalOf { true }
 
 class GlassBackdropColors(val base: Color, val glowA: Color, val glowB: Color, val glowC: Color)
 
@@ -36,51 +33,25 @@ val LocalGlassBackdropColors = staticCompositionLocalOf<GlassBackdropColors?> { 
 /** Glass theme is drawn in its dark variant (rim and glare strengths differ). */
 val LocalGlassDark = staticCompositionLocalOf { false }
 
-private val FringeLit = Color(0xFFD6F1FF)
-private val FringeFar = Color(0xFFFFD9F4)
-
 /**
- * Hairline rim (bright top left, nearly gone in the middle, soft second highlight bottom right) and a glare fading out
- * over the top
+ * True Liquid Glass edge & curved meniscus glare powered by the AGSL RuntimeShader optical engine (Android 13+)
+ * with multi-layer prismatic Fresnel fallback on Android 8-12.
  */
 fun Modifier.glassEdge(shape: Shape, glass: Boolean, dark: Boolean): Modifier {
     if (!glass) return this
-    return drawWithContent {
-        drawContent()
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val litAlpha = if (dark) 0.50f else 0.95f
-        val farAlpha = if (dark) 0.22f else 0.55f
-        val rim = Brush.linearGradient(
-            0f to FringeLit.copy(alpha = litAlpha),
-            0.30f to Color.White.copy(alpha = if (dark) 0.10f else 0.28f),
-            0.70f to Color.White.copy(alpha = if (dark) 0.05f else 0.12f),
-            1f to FringeFar.copy(alpha = farAlpha),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        )
-        drawOutline(outline, brush = rim, style = Stroke(width = 1.2.dp.toPx()))
-        if (!dark) {
-            // A white rim alone vanishes on a light backdrop, a faint dark line just inside keeps the edge readable
-            drawOutline(outline, color = Color.Black.copy(alpha = 0.05f), style = Stroke(width = 0.6.dp.toPx()))
-        }
-        // Light streak along the top, from the kit's shader normal facing the light.
-        val glareHeight = 56.dp.toPx().coerceAtMost(size.height)
-        if (glareHeight > 0f) {
-            val fraction = (glareHeight / size.height).coerceIn(0.02f, 1f)
-            drawOutline(
-                outline,
-                brush = Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = if (dark) 0.09f else 0.40f),
-                    fraction to Color.Transparent,
-                    1f to Color.Transparent
-                )
-            )
-        }
-    }
+    return trueLiquidGlassOverlay(
+        enabled = true,
+        preset = IslandGlassPreset.Clear,
+        intensity = if (dark) 0.86f else 0.92f,
+        isLight = !dark,
+        cornerRadiusPx = { 22.dp.toPx() },
+        shapeProvider = { shape }
+    )
 }
 
 /**
- * Plain background with 3 large soft glows in the accent colours, so the translucent panels have something to tint
+ * Rich multi-orb fluid aurora mesh backdrop so translucent True Liquid Glass panels catch luminous depth,
+ * refraction color shifts, and soft overhead glass lighting.
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -94,12 +65,16 @@ fun LiquidGlassBackdrop(
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        val strength = if (dark) 0.34f else 0.30f
+        val strength = if (dark) 0.42f else 0.34f
         drawRect(base)
-        fun glow(color: Color, center: Offset, radius: Float) {
+        fun glow(color: Color, center: Offset, radius: Float, alphaScale: Float = 1f) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = strength), Color.Transparent),
+                    colors = listOf(
+                        color.copy(alpha = (strength * alphaScale).coerceIn(0f, 0.7f)),
+                        color.copy(alpha = (strength * alphaScale * 0.35f).coerceIn(0f, 0.4f)),
+                        Color.Transparent
+                    ),
                     center = center,
                     radius = radius
                 ),
@@ -107,13 +82,19 @@ fun LiquidGlassBackdrop(
                 center = center
             )
         }
-        glow(glowA, Offset(w * 0.10f, h * 0.06f), w * 0.95f)
-        glow(glowB, Offset(w * 0.98f, h * 0.38f), w * 0.85f)
-        glow(glowC, Offset(w * 0.18f, h * 0.94f), w * 1.0f)
+        // Primary liquid aurora orbs + optical cyan/violet accent caustics
+        glow(glowA, Offset(w * 0.12f, h * 0.08f), w * 0.95f, 1.05f)
+        glow(glowB, Offset(w * 0.92f, h * 0.34f), w * 0.88f, 0.95f)
+        glow(glowC, Offset(w * 0.16f, h * 0.88f), w * 1.02f, 0.92f)
+        glow(Color(0xFF38BDF8), Offset(w * 0.82f, h * 0.78f), w * 0.72f, if (dark) 0.48f else 0.36f)
+        // Overhead studio liquid sheen
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = if (dark) 0.035f else 0.20f), Color.Transparent),
-                endY = h * 0.34f
+                colors = listOf(
+                    Color.White.copy(alpha = if (dark) 0.055f else 0.28f),
+                    Color.Transparent
+                ),
+                endY = h * 0.38f
             )
         )
     }

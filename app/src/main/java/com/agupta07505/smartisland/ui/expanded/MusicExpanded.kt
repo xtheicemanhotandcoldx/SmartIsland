@@ -7,6 +7,8 @@
 
 package com.agupta07505.smartisland.ui.expanded
 
+import com.agupta07505.smartisland.ui.glass.trueLiquidGlassLensRefraction
+
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
@@ -259,7 +261,7 @@ fun MusicExpanded(
                 .wrapContentHeight()
         ) {
             if (settings.enableMusicArtworkBackground && artworkImage != null) {
-                MusicArtworkBackdrop(artworkImage, notchFadeAlpha)
+                MusicArtworkBackdrop(artworkImage, notchFadeAlpha, settings)
             }
 
             val resetTimer = { SmartIslandRepositories.notificationRepository(context).resetTimer() }
@@ -542,16 +544,26 @@ private fun MusicLyricsRow(
 }
 
 @Composable
-private fun BoxScope.MusicArtworkBackdrop(artworkImage: ImageBitmap, notchFadeAlpha: (() -> Float)?) {
+private fun BoxScope.MusicArtworkBackdrop(
+    artworkImage: ImageBitmap,
+    notchFadeAlpha: (() -> Float)?,
+    settings: SmartIslandSettings = SmartIslandSettings.Default
+) {
+    val lensMod = Modifier.trueLiquidGlassLensRefraction(
+        enabled = settings.islandLiquidGlass,
+        preset = com.agupta07505.smartisland.ui.glass.IslandGlassPreset.fromId(settings.islandGlassStyle),
+        intensity = settings.islandGlassIntensity,
+        isLight = false,
+        cornerRadiusDp = settings.cornerRadius
+    )
     // shell overshoots on its spring, so the backdrop is a bit taller than the card
-    Box(modifier = Modifier.matchParentSize().artworkBleed(MEDIA_BACKDROP_BLEED)) {
+    Box(modifier = Modifier.matchParentSize().artworkBleed(MEDIA_BACKDROP_BLEED).then(lensMod)) {
         Image(
             bitmap = artworkImage,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             filterQuality = FilterQuality.High,
             modifier = Modifier.matchParentSize()
-                // .blur(18.dp) // softer artwork behind the card
         )
         Box(
             modifier = Modifier
@@ -570,8 +582,8 @@ private fun BoxScope.MusicArtworkBackdrop(artworkImage: ImageBitmap, notchFadeAl
         bitmap = artworkImage,
         contentDescription = "Album artwork background",
         contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.High,
-        modifier = Modifier.matchParentSize()
+        filterQuality = FilterQuality.High,
+        modifier = Modifier.matchParentSize().then(lensMod)
     )
     Box(
         modifier = Modifier
@@ -689,8 +701,8 @@ private fun MusicTitleRow(
                             if (targetState) controller.transportControls.play()
                             else controller.transportControls.pause()
                         }
-                    } else {
-                        notification.sendFirstAction(context, "play", "pause", "resume")
+                    } else if (!notification.trySendFirstAction(context, *MediaControls.PLAY_PAUSE_WORDS)) {
+                        MediaControls.dispatchMediaKey(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                     }
                 }
             )
@@ -759,8 +771,8 @@ private fun MusicControlsRow(
                     runCatchingLogged(TAG, "Failed to skipToPrevious") {
                         controller.transportControls.skipToPrevious()
                     }
-                } else {
-                    notification.sendFirstAction(context, "previous", "prev", "rewind")
+                } else if (!notification.trySendFirstAction(context, *MediaControls.PREVIOUS_WORDS)) {
+                    MediaControls.dispatchMediaKey(context, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 }
             })
         }
@@ -783,8 +795,8 @@ private fun MusicControlsRow(
                     runCatchingLogged(TAG, "Failed to skipToNext") {
                         controller.transportControls.skipToNext()
                     }
-                } else {
-                    notification.sendFirstAction(context, "next", "skip", "forward")
+                } else if (!notification.trySendFirstAction(context, *MediaControls.NEXT_WORDS)) {
+                    MediaControls.dispatchMediaKey(context, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
                 }
             })
         }
