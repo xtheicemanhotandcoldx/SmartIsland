@@ -44,6 +44,8 @@ class FaceUnlockCoordinator(private val out: Output) {
         fun cancel()
         fun stop() = cancel()
         fun isScanning(): Boolean
+        /** Live check of KeyguardManager.isKeyguardLocked == false for OEMs that delay ACTION_USER_PRESENT. */
+        fun isKeyguardUnlocked(): Boolean = false
         fun later(delayMs: Long, block: () -> Unit)
         fun note(text: String) {}
     }
@@ -343,11 +345,22 @@ class FaceUnlockCoordinator(private val out: Output) {
     private fun rejectSoon(graceMs: Long) {
         val token = ++endToken
         out.later(graceMs) {
-            if (token == endToken && out.isScanning() && !accepted) out.reject()
+            if (token == endToken && out.isScanning() && !accepted) {
+                if (!appScan && (!locked || out.isKeyguardUnlocked())) {
+                    acceptNow()
+                } else {
+                    out.reject()
+                }
+            }
         }
     }
 
     private fun rejectNow() {
+        if (!appScan && (!locked || out.isKeyguardUnlocked())) {
+            resetUnlock()
+            acceptNow()
+            return
+        }
         resetUnlock()
         out.reject()
     }

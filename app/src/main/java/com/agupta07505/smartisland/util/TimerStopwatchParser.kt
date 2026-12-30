@@ -329,10 +329,13 @@ object TimerStopwatchParser {
     fun isTimerPaused(notification: Notification): Boolean {
         val actionLabels = extractActionLabels(notification)
         val fullText = extractFullText(notification)
+        val samsungSecondary = quietly {
+            notification.extras?.getString(SAMSUNG_ONGOING_SECONDARY_INFO)
+        }.orEmpty().lowercase()
 
         val hasResumeAction = actionLabels.any { act -> RESUME_KEYWORDS.any { act.contains(it) } }
         val hasPauseAction = actionLabels.any { act -> PAUSE_KEYWORDS.any { act.contains(it) } }
-        val hasPausedKeyword = PAUSED_KEYWORDS.any { fullText.contains(it) }
+        val hasPausedKeyword = PAUSED_KEYWORDS.any { fullText.contains(it) || samsungSecondary.contains(it) }
 
         return hasResumeAction || (hasPausedKeyword && !hasPauseAction)
     }
@@ -351,7 +354,7 @@ object TimerStopwatchParser {
         return hasResumeAction || (hasPausedKeyword && !hasPauseAction)
     }
 
-    /** Most reliable future deadline of a timer notification, its own deadline comes before the HyperOS fallbacks. */
+    /** Most reliable future deadline of a timer notification, its own deadline comes before the OEM fallbacks. */
     fun parseTimerDeadlineMillis(notification: Notification): Long? {
         if (isTimerPaused(notification)) return null
 
@@ -359,6 +362,8 @@ object TimerStopwatchParser {
 
         val notificationDeadline = notification.`when`
         if (notificationDeadline > now) return notificationDeadline
+
+        parseSamsungSecondaryDeadlineMillis(notification, now)?.let { return it }
 
         val json = focusParams(notification) ?: return null
         val timerSystemCurrent = json.optLong("timerSystemCurrent", 0L)
@@ -374,6 +379,34 @@ object TimerStopwatchParser {
 
         return json.optLong("timerWhen", 0L).takeIf { it > now }
     }
+
+    private fun parseSamsungSecondaryRemainingSeconds(notification: Notification, isPaused: Boolean): Long? {
+        val extras = notification.extras ?: return null
+        val secondary = quietly { extras.getString(SAMSUNG_ONGOING_SECONDARY_INFO) }
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val timePart = secondary.substringBefore("/").trim()
+        val initialSeconds = parseTimeStringToSeconds(timePart) ?: return null
+        if (initialSeconds < 0L) return null
+        if (isPaused || PAUSED_KEYWORDS.any { secondary.lowercase().contains(it) }) {
+            return initialSeconds
+        }
+        val enqueuedMs = quietly(0L) { extras.getLong(SAMSUNG_ENQUEUED_TIME_MS, 0L) }
+        val anchorMs = if (enqueuedMs > 0L) enqueuedMs else quietly(0L) { notification.`when` }
+        if (anchorMs > 0L) {
+            val elapsedSec = ((System.currentTimeMillis() - anchorMs) / 1000L).coerceAtLeast(0L)
+            return (initialSeconds - elapsedSec).coerceAtLeast(0L)
+        }
+        return initialSeconds
+    }
+
+    private fun parseSamsungSecondaryDeadlineMillis(notification: Notification, nowMs: Long): Long? {
+        val remainingSec = parseSamsungSecondaryRemainingSeconds(notification, isPaused = false) ?: return null
+        if (remainingSec <= 0L) return null
+        return nowMs + remainingSec * 1000L
+    }
+
+    private const val SAMSUNG_ONGOING_SECONDARY_INFO = "android.ongoingActivityNoti.secondaryInfo"
+    private const val SAMSUNG_ENQUEUED_TIME_MS = "pde_enqueued_time_ms"
 
     private fun focusParams(notification: Notification): org.json.JSONObject? = quietly {
         notification.extras?.getString("miui.focus.param")?.let { org.json.JSONObject(it) }
@@ -417,6 +450,9 @@ object TimerStopwatchParser {
                 if (diffSec > 0) return diffSec
             }
         }
+
+        // Samsung One UI 8.5+ Clock stores countdown in ongoingActivityNoti.secondaryInfo (#67)
+        parseSamsungSecondaryRemainingSeconds(notification, isPaused)?.let { return it }
 
         val title = quietly { extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() }.orEmpty()
         val text = quietly { extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() }.orEmpty()

@@ -214,25 +214,26 @@ object CameraCutoutDetector {
             val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
                 ?.getDisplay(Display.DEFAULT_DISPLAY) ?: windowManager.defaultDisplay
             val cutout: DisplayCutout? = display?.cutout
+            val physicalWidthPx = if (display != null) realSizePx(display, context).first else screenWidthPx
 
             val boundingRects = cutout?.boundingRects
             if (!boundingRects.isNullOrEmpty()) {
                 val picked = CutoutPick.pick(
                     boundingRects.map { CutoutRectPx(it.left, it.top, it.right, it.bottom) },
-                    screenWidthPx, density
+                    physicalWidthPx, density
                 )
                 if (picked != null) {
                     // Reserved box is often taller than the hole
                     val pathBounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val bounds = RectF()
-                        cutout?.cutoutPath?.computeBounds(bounds, true)
+                        cutout.cutoutPath?.computeBounds(bounds, true)
                         if (bounds.isEmpty) null else CutoutRectPx(
                             Math.floor(bounds.left.toDouble()).toInt(), Math.floor(bounds.top.toDouble()).toInt(),
                             Math.ceil(bounds.right.toDouble()).toInt(), Math.ceil(bounds.bottom.toDouble()).toInt()
                         )
                     } else null
                     val hole = CutoutPick.refine(picked, pathBounds)
-                    return calculateCutoutOffset(hole.left, hole.top, hole.right, hole.bottom, screenWidthPx, density)
+                    return calculateCutoutOffset(hole.left, hole.top, hole.right, hole.bottom, physicalWidthPx, density)
                 }
             }
         }

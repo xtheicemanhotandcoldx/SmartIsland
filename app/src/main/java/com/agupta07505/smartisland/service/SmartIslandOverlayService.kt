@@ -213,7 +213,11 @@ class SmartIslandOverlayService : AccessibilityService() {
             val locked = isKeyguardLocked()
             if (isLockScreenActive != locked) {
                 isLockScreenActive = locked
-                if (locked) viewModel.widgetIsland.close(snap = true)
+                if (locked) {
+                    viewModel.widgetIsland.close(snap = true)
+                } else {
+                    faceUnlock.onUserPresent()
+                }
                 applyWindowLayout()
             }
 
@@ -1056,9 +1060,13 @@ class SmartIslandOverlayService : AccessibilityService() {
         val density = resources.displayMetrics.density
         val screenWidthPx = rotation.screenWidthPxNow().toFloat()
 
+        val wasLocked = isLockScreenActive
         val isLocked = isKeyguardLocked()
         isLockScreenActive = isLocked
         viewModel.isLocked.value = isLocked
+        if (wasLocked && !isLocked) {
+            faceUnlock.onUserPresent()
+        }
 
         val isLandscape = landscapeNow()
         val visibleCount = viewModel.visibleNotifications.value.size
@@ -1124,7 +1132,9 @@ class SmartIslandOverlayService : AccessibilityService() {
         val watchOutside = if (expanded && !passiveOpen && !isInput && isTouchableRegionSupported.value) {
             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         } else 0
+        // Keep the overlay touchable while the user hid the pill via long-press so long-pressing again unhides it (#125)
         val decorativeDot = settings.idleCutout && !settings.enableAppShortcuts && !fullWindow &&
+            !viewModel.pillHidden.value &&
             geometry.edgeHiddenTouchRectPx(settings, isLandscape, visibleCount) == null
         val noTouch = if (isStatic || decorativeDot) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0
         val currentFlags = focusFlags or watchOutside or noTouch or

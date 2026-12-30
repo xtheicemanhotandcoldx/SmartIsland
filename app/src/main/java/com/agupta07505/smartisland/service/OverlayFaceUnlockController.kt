@@ -100,6 +100,10 @@ internal class OverlayFaceUnlockController(
             }
 
             override fun isScanning(): Boolean = FaceIdController.state.value.active
+            override fun isKeyguardUnlocked(): Boolean {
+                val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                return keyguard != null && !keyguard.isKeyguardLocked
+            }
             override fun later(delayMs: Long, block: () -> Unit) {
                 scope.launch {
                     delay(delayMs)

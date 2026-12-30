@@ -198,10 +198,11 @@ internal class NotificationSoundPlayer(
     }
 
     private fun playResolvedSound(targetUriString: String, explicitAttrs: AudioAttributes?) {
-        val attrs = explicitAttrs ?: AudioAttributes.Builder()
+        val defaultAttrs = AudioAttributes.Builder()
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .build()
+        val attrs = explicitAttrs?.takeIf { it.usage != AudioAttributes.USAGE_UNKNOWN } ?: defaultAttrs
 
         if (NotificationSoundRules.isSystemDefaultSoundUri(targetUriString)) {
             playDefaultNotificationSound(attrs)
@@ -213,7 +214,7 @@ internal class NotificationSoundPlayer(
         }
 
         AppLogRecorder.w(TAG, "Custom notification sound unavailable ($targetUriString), falling back to default")
-        playDefaultNotificationSound(attrs)
+        playDefaultNotificationSound(defaultAttrs)
     }
 
     private fun playDefaultNotificationSound(attrs: AudioAttributes) {
@@ -224,8 +225,8 @@ internal class NotificationSoundPlayer(
             ?: Settings.System.DEFAULT_NOTIFICATION_URI
         val candidates = listOfNotNull(actualDefault?.toString(), fallbackUri?.toString()).distinct()
         for (candidate in candidates) {
-            if (tryPlayViaRingtone(candidate, attrs)) return
             if (tryPlayViaMediaPlayer(candidate, attrs)) return
+            if (tryPlayViaRingtone(candidate, attrs)) return
         }
     }
 
