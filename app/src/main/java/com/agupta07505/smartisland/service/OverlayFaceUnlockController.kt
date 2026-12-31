@@ -139,13 +139,15 @@ internal class OverlayFaceUnlockController(
         }
     }
 
+    private val nativeBiometric = com.agupta07505.smartisland.util.NativeBiometricDetector()
+
     fun configure(effective: SmartIslandSettings) {
         val on = effective.enabled &&
             effective.isEventEnabled(IslandEvent.FACE_UNLOCK.id)
         val shizuku = ShizukuManager.hasPermission()
         val logAvailable = on && shizuku
-        // App scans show up only in the system log, so they need Shizuku
-        val appOn = effective.enabled && effective.appFaceIdEnabled && shizuku
+        // App scans work natively via Accessibility biometric prompt detection (and optionally Shizuku logcat)
+        val appOn = effective.enabled && effective.appFaceIdEnabled
         coordinator.configure(
             enabled = on,
             mode = FaceUnlockMode.fromId(effective.faceUnlockMode),
@@ -154,7 +156,7 @@ internal class OverlayFaceUnlockController(
             fingerprintEnabled = effective.fingerprintAnimationEnabled
         )
         val current = watcher
-        if ((logAvailable || appOn) && current != null) current.start() else current?.stop()
+        if ((logAvailable || (appOn && shizuku)) && current != null) current.start() else current?.stop()
         val summary = "lockScreen=$on appFaceId=${effective.appFaceIdEnabled} fingerprint=${effective.fingerprintAnimationEnabled} shizuku=$shizuku appOn=$appOn " +
             "watcherRunning=${current?.running == true} mode=${effective.faceUnlockMode}"
         if (summary != lastConfig) {
@@ -219,6 +221,7 @@ internal class OverlayFaceUnlockController(
     fun stop() {
         watcher?.stop()
         watcher = null
+        nativeBiometric.reset()
     }
 
     fun onScreenOn(locked: Boolean) {
@@ -229,12 +232,34 @@ internal class OverlayFaceUnlockController(
     }
 
     fun onScreenOff() {
+        nativeBiometric.reset()
         // HyperOS can deliver this late, after the screen has woken again
         val stillOn = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true
         if (!stillOn) coordinator.onScreenOff()
     }
 
     fun onUserPresent() = coordinator.onUserPresent(SystemClock.elapsedRealtime())
+
+    /** Detects app biometric / app-lock prompts natively via Accessibility without Shizuku. */
+    fun onNativeWindowStateChanged(
+        packageName: String?,
+        className: String?,
+        lockScreenActive: Boolean,
+        nowMs: Long
+    ) {
+        val settings = viewModel.displaySettings.value
+        if (!settings.enabled || !settings.appFaceIdEnabled) return
+        when (nativeBiometric.onWindowStateChanged(packageName, className, lockScreenActive, nowMs)) {
+            com.agupta07505.smartisland.util.NativeBiometricDetector.Event.PromptStarted -> {
+                syncStateFromSystem()
+                coordinator.onLog(FaceUnlockLogEvent.Start, nowMs, strong = true, fromApp = true)
+            }
+            com.agupta07505.smartisland.util.NativeBiometricDetector.Event.PromptFinished -> {
+                coordinator.onAppUnlocked(nowMs)
+            }
+            null -> Unit
+        }
+    }
 
     private fun syncStateFromSystem(): Pair<Boolean, Boolean> {
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager

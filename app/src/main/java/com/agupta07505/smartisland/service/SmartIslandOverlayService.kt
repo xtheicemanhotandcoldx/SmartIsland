@@ -204,6 +204,19 @@ class SmartIslandOverlayService : AccessibilityService() {
             ) {
                 HotspotSettingsAutomation.onWindow(rootInActiveWindow, nowMs)
             }
+            if (com.agupta07505.smartisland.util.NativeSystemController.isPending(nowMs) &&
+                (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                    eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+                    eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED)
+            ) {
+                val roots = buildList {
+                    rootInActiveWindow?.let { add(it) }
+                    windows?.forEach { win -> win?.root?.let { add(it) } }
+                }
+                if (roots.isNotEmpty()) {
+                    com.agupta07505.smartisland.util.NativeSystemController.onSystemUiRoots(roots, nowMs)
+                }
+            }
             if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
                 nowMs - lastKeyguardPollMs < KEYGUARD_POLL_MS
             ) {
@@ -219,6 +232,15 @@ class SmartIslandOverlayService : AccessibilityService() {
                     faceUnlock.onUserPresent()
                 }
                 applyWindowLayout()
+            }
+
+            if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                faceUnlock.onNativeWindowStateChanged(
+                    packageName = event.packageName?.toString(),
+                    className = event.className?.toString(),
+                    lockScreenActive = locked,
+                    nowMs = nowMs
+                )
             }
 
             var foregroundFromWindows = false

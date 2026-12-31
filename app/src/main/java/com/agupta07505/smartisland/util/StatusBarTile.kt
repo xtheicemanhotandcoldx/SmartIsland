@@ -40,10 +40,7 @@ internal fun statusBarTileModel(
     shizukuReady: Boolean,
     status: StatusBarReapplier.Status
 ): StatusBarTileModel = when {
-    !hidden -> StatusBarTileModel(false, if (shizukuReady) StatusBarTileLabel.Off else StatusBarTileLabel.NeedsShizuku)
-    !shizukuReady || status == StatusBarReapplier.Status.ShizukuLost ->
-        StatusBarTileModel(true, StatusBarTileLabel.NeedsShizuku)
-    status == StatusBarReapplier.Status.Failed -> StatusBarTileModel(true, StatusBarTileLabel.Failed)
-    status == StatusBarReapplier.Status.Applied -> StatusBarTileModel(true, StatusBarTileLabel.Hidden)
-    else -> StatusBarTileModel(true, StatusBarTileLabel.Applying)
+    !hidden -> StatusBarTileModel(false, StatusBarTileLabel.Off)
+    shizukuReady && status == StatusBarReapplier.Status.Failed -> StatusBarTileModel(true, StatusBarTileLabel.Failed)
+    else -> StatusBarTileModel(true, StatusBarTileLabel.Hidden)
 }

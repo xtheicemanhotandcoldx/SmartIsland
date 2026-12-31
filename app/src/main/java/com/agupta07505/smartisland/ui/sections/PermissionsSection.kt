@@ -55,11 +55,8 @@ import com.agupta07505.smartisland.ui.components.StatusBadgePill
 import com.agupta07505.smartisland.ui.components.TonalIconBadge
 import com.agupta07505.smartisland.ui.semanticColors
 import com.agupta07505.smartisland.util.OemAutostartUtil
-import com.agupta07505.smartisland.util.ShizukuManager
-import com.agupta07505.smartisland.util.ShizukuMethodCheck
 import com.agupta07505.smartisland.util.safeStartActivity
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 @Composable
 fun PermissionsSection(
@@ -75,76 +72,22 @@ fun PermissionsSection(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isExecutingShizukuState = remember { mutableStateOf(false) }
-    var isExecutingShizuku by isExecutingShizukuState
-    val isRepairingAccessibilityState = remember { mutableStateOf(false) }
-    var runningScope by remember { mutableStateOf<ShizukuManager.SetupScope?>(null) }
-    // Asked for after the auto setup, always available from its button
-    val showCheckDialogState = remember { mutableStateOf(false) }
-    var showCheckDialog by showCheckDialogState
-    var isChecking by remember { mutableStateOf(false) }
-    var checkOutcomes by remember { mutableStateOf(ShizukuMethodCheck.saved(context)) }
-    var checkHasRun by remember { mutableStateOf(ShizukuMethodCheck.hasRun(context)) }
-    fun runMethodChecks(testHotspot: Boolean) {
-        showCheckDialog = false
-        isChecking = true
-        scope.launch {
-            ShizukuMethodCheck.run(context, testHotspot)
-            checkOutcomes = ShizukuMethodCheck.saved(context)
-            checkHasRun = true
-            isChecking = false
-            context.showToast(context.getString(R.string.shizuku_check_done))
-        }
-    }
     val isOemAutostartEnabledState = remember { mutableStateOf(batteryIgnored) }
-    var isOemAutostartEnabled by isOemAutostartEnabledState
     val isOverlayWarningDisabledState = remember { mutableStateOf(false) }
-    var isOverlayWarningDisabled by isOverlayWarningDisabledState
-    val sensitiveAllowedState =
-        remember { mutableStateOf(ShizukuManager.isSensitiveNotificationAccessAllowed(context)) }
-    var sensitiveAllowed by sensitiveAllowedState
-    // Check Shizuku is ready, ask for its permission, or run the chosen setup
-    fun runSetup(scopeToGrant: ShizukuManager.SetupScope) {
-        when {
-            !ShizukuManager.isInstalled(context) || !ShizukuManager.isBinderAvailable() -> {
-                context.showToast(context.getString(R.string.shizuku_not_running), long = true)
-            }
-            !ShizukuManager.hasPermission() -> ShizukuManager.requestPermission()
-            else -> {
-                isExecutingShizuku = true
-                runningScope = scopeToGrant
-                scope.launch {
-                    val result = if (scopeToGrant == ShizukuManager.SetupScope.All) {
-                        ShizukuManager.autoGrantAllPermissions(context)
-                    } else {
-                        ShizukuManager.autoGrantNecessaryPermissions(context)
-                    }
-                    isExecutingShizuku = false
-                    runningScope = null
-                    result.onSuccess {
-                        context.showToast(context.getString(R.string.shizuku_success), long = true)
-                        isOemAutostartEnabled = true
-                        isOverlayWarningDisabled = true
-                        sensitiveAllowed = ShizukuManager.isSensitiveNotificationAccessAllowed(context)
-                        onRefreshPermissions()
-                        // Setup is the moment to find out which Shizuku methods work on this phone
-                        showCheckDialog = true
-                    }.onFailure { err ->
-                        context.showToast(
-                            context.getString(R.string.shizuku_failed, err.localizedMessage ?: ""),
-                            long = true
-                        )
-                    }
-                }
-            }
-        }
-    }
-    // Re-read every time the screen comes back
+
+    var writeSettingsGranted by remember { mutableStateOf(Settings.System.canWrite(context)) }
+    var dndAccessGranted by remember { mutableStateOf(isDndPolicyGranted(context)) }
+    var usageAccessGranted by remember { mutableStateOf(isUsageStatsGranted(context)) }
+
+    // Re-read every permission whenever the user returns from system settings
     val permLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(permLifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                sensitiveAllowed = ShizukuManager.isSensitiveNotificationAccessAllowed(context)
+                writeSettingsGranted = Settings.System.canWrite(context)
+                dndAccessGranted = isDndPolicyGranted(context)
+                usageAccessGranted = isUsageStatsGranted(context)
+                onRefreshPermissions()
             }
         }
         permLifecycleOwner.lifecycle.addObserver(observer)
@@ -155,27 +98,10 @@ fun PermissionsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ShizukuCard(
+        NativeDirectSetupCard(
             context = context,
-            scope = scope,
-            runningScope = runningScope,
-            isExecutingShizukuState = isExecutingShizukuState,
-            isRepairingAccessibilityState = isRepairingAccessibilityState,
-            isChecking = isChecking,
-            sensitiveAllowedState = sensitiveAllowedState,
-            showCheckDialogState = showCheckDialogState,
-            checkOutcomes = checkOutcomes,
-            checkHasRun = checkHasRun,
-            runSetup = { runSetup(it) },
-            onRefreshPermissions = onRefreshPermissions
+            coreReady = overlayGranted && notificationGranted
         )
-
-        if (showCheckDialog) {
-            ShizukuCheckDialog(
-                onDismiss = { showCheckDialog = false },
-                onRunChecks = { testHotspot -> runMethodChecks(testHotspot) }
-            )
-        }
 
         PermissionCard(
             title = stringResource(R.string.perm_accessibility_title),
@@ -194,6 +120,20 @@ fun PermissionsSection(
         )
 
         PermissionCard(
+            title = "Modify system settings",
+            description = "Directly controls screen brightness, auto-rotate, and Wi-Fi hotspot without any external app.",
+            granted = writeSettingsGranted,
+            buttonText = stringResource(R.string.btn_grant),
+            onClick = {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    android.net.Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.safeStartActivity(intent, "Could not open Modify System Settings")
+            }
+        )
+
+        PermissionCard(
             title = stringResource(R.string.perm_bluetooth_title),
             description = stringResource(R.string.perm_bluetooth_desc),
             granted = bluetoothGranted,
@@ -209,6 +149,30 @@ fun PermissionsSection(
             onClick = onBatteryClick
         )
 
+        PermissionCard(
+            title = "Do Not Disturb access",
+            description = "Lets the island toggle silent mode and DND directly from quick utilities.",
+            granted = dndAccessGranted,
+            buttonText = stringResource(R.string.btn_grant),
+            onClick = {
+                val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.safeStartActivity(intent, "Could not open Do Not Disturb settings")
+            }
+        )
+
+        PermissionCard(
+            title = "Usage access",
+            description = "Optional: improves foreground app detection for per-app hide rules and live island behavior.",
+            granted = usageAccessGranted,
+            buttonText = stringResource(R.string.btn_grant),
+            onClick = {
+                val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.safeStartActivity(intent, "Could not open Usage Access settings")
+            }
+        )
+
         OverlayWarningCard(
             context = context,
             isOverlayWarningDisabledState = isOverlayWarningDisabledState
@@ -219,6 +183,98 @@ fun PermissionsSection(
             scope = scope,
             isOemAutostartEnabledState = isOemAutostartEnabledState
         )
+    }
+}
+
+private fun isDndPolicyGranted(context: Context): Boolean = runCatching {
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+    nm?.isNotificationPolicyAccessGranted == true
+}.getOrDefault(false)
+
+@Suppress("DEPRECATION")
+private fun isUsageStatsGranted(context: Context): Boolean = runCatching {
+    val ops = context.getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager
+        ?: return@runCatching false
+    val mode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        ops.unsafeCheckOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            context.packageName
+        )
+    } else {
+        ops.checkOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            context.packageName
+        )
+    }
+    mode == android.app.AppOpsManager.MODE_ALLOWED
+}.getOrDefault(false)
+
+@Composable
+private fun NativeDirectSetupCard(
+    context: Context,
+    coreReady: Boolean
+) {
+    val semantic = MaterialTheme.semanticColors
+    SettingsCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TonalIconBadge(
+                    icon = Icons.Rounded.CheckCircle,
+                    tint = if (coreReady) semantic.success else MaterialTheme.colorScheme.primary,
+                    containerColor = if (coreReady) semantic.successContainer
+                    else MaterialTheme.colorScheme.primaryContainer
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Built-In Native Mode",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    StatusBadgePill(
+                        text = if (coreReady) "Standalone Active" else "No Extra App Needed",
+                        containerColor = if (coreReady) semantic.successContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = if (coreReady) semantic.onSuccessContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                        dotColor = if (coreReady) semantic.success else MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+            SettingsDescription(
+                "All features — True Liquid Glass, Hide Status Bar, Quick Toggles, and App Face ID — run directly inside Smart Island without Shizuku or any external helper app."
+            )
+            if (!coreReady) {
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:${context.packageName}")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.safeStartActivity(intent, "Could not open App Info")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "Open App Info (Allow Restricted Settings)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -347,36 +403,15 @@ private fun OemAutostartCard(
                     }
                 }
                 Spacer(Modifier.width(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (ShizukuManager.hasPermission() && !isOemAutostartEnabled) {
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    val result = ShizukuManager.grantOemAutostartAndKillProtection(context)
-                                    result.onSuccess {
-                                        isOemAutostartEnabled = true
-                                        context.showToast(context.getString(R.string.toast_oem_autostart_granted))
-                                    }.onFailure { err ->
-                                        context.showToast(context.getString(R.string.toast_generic_error, err.localizedMessage ?: ""))
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Text(stringResource(R.string.perm_btn_shizuku), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            isOemAutostartEnabled = true
-                            OemAutostartUtil.openAutostartSettings(context)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(stringResource(R.string.perm_btn_fix_kills), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    }
+                OutlinedButton(
+                    onClick = {
+                        isOemAutostartEnabled = true
+                        OemAutostartUtil.openAutostartSettings(context)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(stringResource(R.string.perm_btn_fix_kills), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

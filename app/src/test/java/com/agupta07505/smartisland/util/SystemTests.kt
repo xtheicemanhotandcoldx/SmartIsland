@@ -663,17 +663,15 @@ class StatusBarTileModelTest {
     @Test
     fun statusTileState() {
         assertEquals(StatusBarTileModel(false, StatusBarTileLabel.Off), statusBarTileModel(false, true, Status.Applied))
-        assertEquals(StatusBarTileModel(false, StatusBarTileLabel.NeedsShizuku), statusBarTileModel(false, false, Status.Off))
+        assertEquals(StatusBarTileModel(false, StatusBarTileLabel.Off), statusBarTileModel(false, false, Status.Off))
         assertEquals(StatusBarTileLabel.Hidden, statusBarTileModel(true, true, Status.Applied).label)
         assertEquals(StatusBarTileLabel.Failed, statusBarTileModel(true, true, Status.Failed).label)
-        assertEquals(StatusBarTileLabel.Applying, statusBarTileModel(true, true, Status.Off).label)
+        assertEquals(StatusBarTileLabel.Hidden, statusBarTileModel(true, true, Status.Off).label)
 
-        val expected = StatusBarTileModel(true, StatusBarTileLabel.NeedsShizuku)
+        val expected = StatusBarTileModel(true, StatusBarTileLabel.Hidden)
         assertEquals(expected, statusBarTileModel(true, false, Status.Applied))
         assertEquals(expected, statusBarTileModel(true, true, Status.ShizukuLost))
     }
-
-
 }
 
 class StatusBarPlanTest {

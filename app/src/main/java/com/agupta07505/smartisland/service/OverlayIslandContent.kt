@@ -96,6 +96,12 @@ internal fun OverlayIslandContent(
                     }
                     .graphicsLayer { alpha = adjustAlpha }
             ) {
+                if (fullWidth) {
+                    com.agupta07505.smartisland.ui.StatusBarOverlayMask(
+                        viewModel = viewModel,
+                        statusBarHeightPx = statusBarHeight()
+                    )
+                }
                 OverlayIsland(
                     viewModel = viewModel,
                     statusBarHeight = statusBarHeight(),
