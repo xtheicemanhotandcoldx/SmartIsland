@@ -10,7 +10,6 @@ package com.agupta07505.smartisland.service
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.widget.Toast
 import com.agupta07505.smartisland.R
 import com.agupta07505.smartisland.data.SmartIslandSettingsRepository
 import com.agupta07505.smartisland.util.AppLogRecorder
@@ -93,15 +92,6 @@ class StatusBarTileService : TileService() {
         scope.launch {
             runSuspendCatchingLogged(TAG, "Tile toggle failed") {
                 val hidden = repository.settings.first().statusBarHidden
-                if (!hidden && !ShizukuManager.hasPermission()) {
-                    AppLogRecorder.w(TAG, "tile: Shizuku not ready, switching on ignored")
-                    Toast.makeText(
-                        this@StatusBarTileService,
-                        R.string.status_bar_tile_shizuku_required,
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return@runSuspendCatchingLogged
-                }
                 StatusBarSwitch.set(repository, !hidden, "tile", this@StatusBarTileService)
             }
         }

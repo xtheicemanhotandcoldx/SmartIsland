@@ -23,8 +23,14 @@ object HotspotSettingsAutomation {
     private const val SCAN_GAP_MS = 400L
     private const val CLOSE_DELAY_MS = 450L
     private const val MAX_NODES = 400
-    private val COUNT = Regex("""^\s*(\d+)\s+(?:connected\s+)?(?:device|client)s?(?:\s+connected)?\s*$""", RegexOption.IGNORE_CASE)
-    private val NONE = Regex("""^\s*(?:no|zero)\s+(?:connected\s+)?(?:device|client)s?(?:\s+connected)?\s*$""", RegexOption.IGNORE_CASE)
+    private val COUNT = Regex(
+        """^\s*(\d+)\s+(?:(?:connected\s+)?(?:device|client)s?(?:\s+connected)?|perangkat(?:\s+terhubung)?)\s*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val NONE = Regex(
+        """^\s*(?:(?:no|zero)\s+(?:connected\s+)?(?:device|client)s?(?:\s+connected)?|tidak\s+ada\s+perangkat(?:\s+terhubung)?)\s*$""",
+        RegexOption.IGNORE_CASE
+    )
 
     @Volatile var hotspotOn = false
     @Volatile var onCount: ((Int) -> Unit)? = null

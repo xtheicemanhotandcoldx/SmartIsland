@@ -122,12 +122,33 @@ object UtilityActions {
             .adapter?.isEnabled == true
     }
 
+    @Suppress("DEPRECATION", "MissingPermission")
     private fun toggleBluetooth(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val adapter = quietly {
+                (context.applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            }
+            val canToggleDirectly = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (adapter != null && canToggleDirectly) {
+                val ok = runCatchingLogged(TAG, "Direct Bluetooth toggle failed") {
+                    if (adapter.isEnabled) adapter.disable() else adapter.enable()
+                } == true
+                if (ok) {
+                    UtilityBridge.collapse?.invoke()
+                    return
+                }
+            }
+        }
         if (shizukuUsable(context, ShizukuMethodCheck.Method.Shell)) {
             val verb = if (bluetoothEnabled(context)) "disable" else "enable"
             shell("svc bluetooth $verb || cmd bluetooth_manager $verb")
+            UtilityBridge.collapse?.invoke()
         } else {
-            startFirst(context, listOf(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)))
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.Bluetooth) {
+                startFirst(context, listOf(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)))
+            }
         }
     }
 
@@ -143,8 +164,11 @@ object UtilityActions {
                 "cmd connectivity airplane-mode $verb || " +
                     "(settings put global airplane_mode_on $value; am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $on)"
             )
+            UtilityBridge.collapse?.invoke()
         } else {
-            startFirst(context, listOf(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)))
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.AirplaneMode) {
+                startFirst(context, listOf(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)))
+            }
         }
     }
 
@@ -169,8 +193,11 @@ object UtilityActions {
     private fun toggleDarkMode(context: Context) {
         if (shizukuUsable(context, ShizukuMethodCheck.Method.Shell)) {
             shell("cmd uimode night ${if (darkModeEnabled(context)) "no" else "yes"}")
+            UtilityBridge.collapse?.invoke()
         } else {
-            startFirst(context, listOf(Intent(Settings.ACTION_DISPLAY_SETTINGS)))
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.DarkMode) {
+                startFirst(context, listOf(Intent(Settings.ACTION_DISPLAY_SETTINGS)))
+            }
         }
     }
 
@@ -186,8 +213,11 @@ object UtilityActions {
                     "settings put global low_power_sticky $on 2>&1; " +
                     "settings put global low_power $on 2>&1"
             )
+            UtilityBridge.collapse?.invoke()
         } else {
-            startFirst(context, listOf(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)))
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.BatterySaver) {
+                startFirst(context, listOf(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)))
+            }
         }
     }
 
@@ -326,10 +356,17 @@ object UtilityActions {
         val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
         val enable = !wm.isWifiEnabled
         when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> runCatchingLogged(TAG, "Could not toggle Wi-Fi") { wm.isWifiEnabled = enable }
-            shizukuUsable(context, ShizukuMethodCheck.Method.WifiData) ->
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> {
+                runCatchingLogged(TAG, "Could not toggle Wi-Fi") { wm.isWifiEnabled = enable }
+                UtilityBridge.collapse?.invoke()
+            }
+            shizukuUsable(context, ShizukuMethodCheck.Method.WifiData) -> {
                 shell(if (enable) "svc wifi enable" else "svc wifi disable")
-            else -> openPanel(context, Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
+                UtilityBridge.collapse?.invoke()
+            }
+            else -> NativeSystemController.requestToggle(NativeSystemController.Toggle.WiFi) {
+                openPanel(context, Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
+            }
         }
     }
 
@@ -347,11 +384,21 @@ object UtilityActions {
         if (shizukuUsable(context, ShizukuMethodCheck.Method.WifiData)) {
             val verb = if (mobileDataEnabled(context)) "disable" else "enable"
             shell("svc data $verb || cmd phone data $verb")
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            openPanel(context, Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS)
+            UtilityBridge.collapse?.invoke()
         } else {
-            startFirst(context, listOf(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS),
-                Intent(Settings.ACTION_WIRELESS_SETTINGS)))
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.MobileData) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    openPanel(context, Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS)
+                } else {
+                    startFirst(
+                        context,
+                        listOf(
+                            Intent(Settings.ACTION_DATA_ROAMING_SETTINGS),
+                            Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -413,12 +460,13 @@ object UtilityActions {
 
     private fun toggleScreenRecord(context: Context) {
         if (!shizukuUsable(context, ShizukuMethodCheck.Method.ScreenRecorder)) {
-            UtilityBridge.collapse?.invoke()
-            main.postDelayed({
-                if (UtilityBridge.globalAction?.invoke(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS) == true) {
-                    toast(context, R.string.utility_recorder_use_tile)
-                }
-            }, SCREENSHOT_DELAY_MS)
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.ScreenRecorder) {
+                main.postDelayed({
+                    if (UtilityBridge.globalAction?.invoke(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS) == true) {
+                        toast(context, R.string.utility_recorder_use_tile)
+                    }
+                }, SCREENSHOT_DELAY_MS)
+            }
             return
         }
         if (recording) {

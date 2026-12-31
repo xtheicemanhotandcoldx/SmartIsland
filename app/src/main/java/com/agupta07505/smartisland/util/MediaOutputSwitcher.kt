@@ -56,7 +56,31 @@ object MediaOutputSwitcher {
             val out = ShizukuManager.runShellForOutput(command).getOrNull()
             if (out != null && broadcastSucceeded(out)) return Used.SystemDialog
         }
-        return if (openFallback(context)) Used.Panel else Used.Nothing
+        return if (openSamsungMediaOutput(context)) Used.SystemDialog
+        else if (openFallback(context)) Used.Panel
+        else Used.Nothing
+    }
+
+    private fun openSamsungMediaOutput(context: Context): Boolean {
+        val candidates = listOf(
+            Intent("com.samsung.android.mdx.quickboard.action.LAUNCH_MEDIA_OUTPUT"),
+            Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
+                .setPackage(SYSTEMUI)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        for (intent in candidates) {
+            val started = quietly(false) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (intent.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(intent)
+                    true
+                } else {
+                    false
+                }
+            }
+            if (started) return true
+        }
+        return false
     }
 
     private fun openFallback(context: Context): Boolean {

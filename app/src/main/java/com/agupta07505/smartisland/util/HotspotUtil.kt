@@ -75,20 +75,30 @@ object HotspotUtil {
         openHotspotSettings(context, floating = true)
     }
 
-    /** The utility button without a shell: starts or stops the hotspot silently, Settings only if that did not work. */
+    /** The utility button without a shell: starts or stops the hotspot natively, Settings only if that did not work. */
     fun toggleWithoutShell(context: Context) {
         val turningOn = !isOn(context) && !HotspotSettingsAutomation.hotspotOn
         val canWrite = quietly(false) { Settings.System.canWrite(context) }
         val called = canWrite && if (turningOn) startTetheringDirect(context) else stopTetheringDirect(context)
         if (!called) {
-            if (turningOn) openHotspotSettings(context, floating = true) else turnOffViaSettings(context)
+            NativeSystemController.requestToggle(NativeSystemController.Toggle.Hotspot) {
+                if (turningOn) openHotspotSettings(context, floating = true) else turnOffViaSettings(context)
+            }
             return
         }
         UtilityActions.launch {
             delay(DIRECT_STOP_CHECK_MS)
             val on = isOn(context) || HotspotSettingsAutomation.hotspotOn
-            if (turningOn && !on) openHotspotSettings(context, floating = true)
-            if (!turningOn && on) turnOffViaSettings(context)
+            if (turningOn && !on) {
+                NativeSystemController.requestToggle(NativeSystemController.Toggle.Hotspot) {
+                    openHotspotSettings(context, floating = true)
+                }
+            }
+            if (!turningOn && on) {
+                NativeSystemController.requestToggle(NativeSystemController.Toggle.Hotspot) {
+                    turnOffViaSettings(context)
+                }
+            }
         }
     }
 

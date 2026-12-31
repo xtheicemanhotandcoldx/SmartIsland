@@ -143,16 +143,16 @@ private fun FaceUnlockIntro(lastUnlock: UnlockRecord?) {
         fontWeight = FontWeight.SemiBold
     )
     Text(
-        text = "What plays the tick after the scan. \"Face unlock only\" reads the system log through Shizuku and needs the " +
-            "phone's face-unlock success line plus the unlock itself. Without Shizuku only \"Any unlock\" works.",
+        text = "Controls what triggers the unlock animation. \"Any unlock\" works natively on every device without external apps. " +
+            "\"Face unlock only\" filters exclusively for face-unlock events when system log access is available.",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Text(
         text = lastUnlock?.let {
-            "Last unlock seen in the log: ${it.type.label}, " +
+            "Last unlock seen: ${it.type.label}, " +
                 DateFormat.getTimeInstance().format(Date(it.atMillis))
-        } ?: "Last unlock seen in the log: none yet (needs Shizuku and the Face ID event on).",
+        } ?: "Native lock screen and app biometric detection is active.",
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary
     )

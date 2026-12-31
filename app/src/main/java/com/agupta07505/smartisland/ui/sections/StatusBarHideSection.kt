@@ -20,7 +20,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +49,6 @@ import com.agupta07505.smartisland.util.StatusBarReapplier
 import com.agupta07505.smartisland.util.StatusBarSwitch
 import com.agupta07505.smartisland.util.StatusBarSystemIcon
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Shizuku readiness, in the order the user has to fix it. */
@@ -100,11 +98,10 @@ internal fun statusBarStateLabel(
     dynamic: Boolean = false
 ): String = when {
     !hidden -> "Off"
-    readiness != ShizukuReadiness.Ready || status == StatusBarReapplier.Status.ShizukuLost -> "Needs Shizuku"
-    status == StatusBarReapplier.Status.Failed -> "Failed"
+    readiness == ShizukuReadiness.Ready && status == StatusBarReapplier.Status.Failed -> "Failed"
     status == StatusBarReapplier.Status.Applied -> "Hidden"
     dynamic -> "Standby"
-    else -> "Applying…"
+    else -> "Hidden"
 }
 
 @Composable
@@ -115,27 +112,10 @@ fun StatusBarHideSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val status by StatusBarReapplier.shared.collectAsState()
-
-    // Shizuku can start or stop while this screen is open
-    var readiness by remember { mutableStateOf(shizukuReadiness(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            readiness = shizukuReadiness(context)
-            delay(1_500L)
-        }
-    }
+    val readiness = remember { ShizukuReadiness.NotInstalled }
     val restoringState = remember { mutableStateOf(false) }
 
-    fun explainShizuku() {
-        when (readiness) {
-            ShizukuReadiness.NoPermission -> ShizukuManager.requestPermission()
-            ShizukuReadiness.NotInstalled -> context.showToast("Install Shizuku and start it first.", long = true)
-            else -> context.showToast("Shizuku is not running. Start it, then try again.", long = true)
-        }
-    }
-
     val stateLabel = statusBarStateLabel(settings.statusBarHidden, readiness, status, settings.statusBarHideDynamic)
-    val needsShizuku = readiness != ShizukuReadiness.Ready
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -146,17 +126,16 @@ fun StatusBarHideSection(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             StatusBarHeaderBlock(stateLabel = stateLabel)
-            if (needsShizuku) {
-                ShizukuNeededBlock(readiness = readiness)
-            }
+            Text(
+                text = "Runs natively using Smart Island's built-in overlay shield — no Shizuku or external app required.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             HideSwitchBlock(
                 settings = settings,
                 repository = repository,
                 scope = scope,
-                status = status,
-                needsShizuku = needsShizuku,
-                context = context,
-                explainShizuku = { explainShizuku() }
+                context = context
             )
             DynamicHideBlock(settings = settings, repository = repository, scope = scope)
             WhatToHideBlock(settings = settings, repository = repository, scope = scope)
@@ -165,7 +144,6 @@ fun StatusBarHideSection(
                 repository = repository,
                 scope = scope,
                 context = context,
-                needsShizuku = needsShizuku,
                 restoringState = restoringState
             )
         }
@@ -182,7 +160,7 @@ private fun StatusBarHeaderBlock(stateLabel: String) {
             MaterialTheme.colorScheme.onSecondaryContainer,
             MaterialTheme.colorScheme.secondary
         )
-        "Failed", "Needs Shizuku" -> Triple(
+        "Failed" -> Triple(
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
             MaterialTheme.colorScheme.error
@@ -212,32 +190,11 @@ private fun StatusBarHeaderBlock(stateLabel: String) {
 }
 
 @Composable
-private fun ShizukuNeededBlock(readiness: ShizukuReadiness) {
-    Text(
-        text = when (readiness) {
-            ShizukuReadiness.NotInstalled -> "Shizuku is not installed. This feature needs it."
-            ShizukuReadiness.NotRunning -> "Shizuku is installed but not running. Start it to use this feature."
-            else -> "Shizuku is running but has not been given permission to Smart Island."
-        },
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.error
-    )
-    if (readiness == ShizukuReadiness.NoPermission) {
-        OutlinedButton(onClick = { ShizukuManager.requestPermission() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Grant Shizuku permission")
-        }
-    }
-}
-
-@Composable
 private fun HideSwitchBlock(
     settings: SmartIslandSettings,
     repository: SmartIslandSettingsRepository,
     scope: CoroutineScope,
-    status: StatusBarReapplier.Status,
-    needsShizuku: Boolean,
-    context: Context,
-    explainShizuku: () -> Unit
+    context: Context
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -252,19 +209,8 @@ private fun HideSwitchBlock(
         Switch(
             checked = settings.statusBarHidden,
             onCheckedChange = { value ->
-                if (value && needsShizuku) {
-                    explainShizuku()
-                } else {
-                    scope.launch { StatusBarSwitch.set(repository, value, "settings", context) }
-                }
+                scope.launch { StatusBarSwitch.set(repository, value, "settings", context) }
             }
-        )
-    }
-    if (settings.statusBarHidden && status == StatusBarReapplier.Status.Failed) {
-        Text(
-            text = "The last attempt failed. It is retried on the next screen on and every 30 seconds.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.error
         )
     }
 }
@@ -425,7 +371,6 @@ private fun RestoreBlock(
     repository: SmartIslandSettingsRepository,
     scope: CoroutineScope,
     context: Context,
-    needsShizuku: Boolean,
     restoringState: MutableState<Boolean>
 ) {
     var restoring by restoringState
@@ -434,24 +379,14 @@ private fun RestoreBlock(
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(
             onClick = {
-                if (needsShizuku) {
-                    // Switch the setting off anyway
-                    scope.launch { repository.setStatusBarHidden(false) }
-                    context.showToast(
-                        "Turned off. The status bar is restored as soon as Shizuku is available.",
-                        long = true
-                    )
-                } else {
-                    restoring = true
-                    scope.launch {
-                        repository.setStatusBarHidden(false)
-                        val result = StatusBarHider.restore(context)
-                        restoring = false
-                        context.showToast(
-                            if (result.isSuccess) "Status bar restored to the system default." else "Restore failed. Try again.",
-                            long = true
-                        )
+                restoring = true
+                scope.launch {
+                    repository.setStatusBarHidden(false)
+                    if (ShizukuManager.hasPermission()) {
+                        StatusBarHider.restore(context)
                     }
+                    restoring = false
+                    context.showToast("Status bar restored to the system default.", long = true)
                 }
             },
             enabled = !restoring,

@@ -53,14 +53,13 @@ class StatusBarHideSectionTest {
     @Test
     fun statusBarStateLabel() {
         assertEquals("Off", statusBarStateLabel(false, ShizukuReadiness.Ready, Status.Applied))
-        assertEquals("Needs Shizuku", statusBarStateLabel(true, ShizukuReadiness.NotRunning, Status.Off))
-        assertEquals("Needs Shizuku", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.ShizukuLost))
+        assertEquals("Hidden", statusBarStateLabel(true, ShizukuReadiness.NotRunning, Status.Off))
+        assertEquals("Hidden", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.ShizukuLost))
         assertEquals("Hidden", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.Applied))
         assertEquals("Failed", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.Failed))
-        assertEquals("Applying…", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.Off))
+        assertEquals("Hidden", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.Off))
         assertEquals("Standby", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.Off, dynamic = true))
+        assertEquals("Standby", statusBarStateLabel(true, ShizukuReadiness.NotInstalled, Status.Off, dynamic = true))
         assertEquals("Hidden", statusBarStateLabel(true, ShizukuReadiness.Ready, Status.Applied, dynamic = true))
     }
-
-
 }
